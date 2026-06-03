@@ -34,9 +34,9 @@ const ALL_NAV_ITEMS: NavItem[] = [
     ]
   },
   {
-    label: 'Laboratoire', icon: 'science', roles: ['superadmin', 'labtech'], expanded: false, children: [
-      { label: 'Réception', icon: 'inbox', route: '/labo/reception', roles: ['superadmin', 'labtech'] },
-      { label: 'Résultats', icon: 'article', route: '/labo/results', roles: ['superadmin', 'labtech'] },
+    label: 'Laboratoire', icon: 'science', roles: ['superadmin'], expanded: false, children: [
+      { label: 'Réception', icon: 'inbox', route: '/labo/reception', roles: ['superadmin'] },
+      { label: 'Résultats', icon: 'article', route: '/labo/results', roles: ['superadmin'] },
     ]
   },
   {
@@ -51,7 +51,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { label: 'Inventaire',         icon: 'inventory_2',     route: '/pharmacie/inventaire',        roles: ['Pharmacien'] },
 
   { sectionLabel: 'PLANNING', label: 'Rendez-vous', icon: 'calendar_today', route: '/appointments', roles: ['superadmin', 'radiotech'] },
-  { label: 'File d\'attente', icon: 'phone_in_talk', route: '/queue/call', roles: ['superadmin', 'radiotech', 'labtech'] },
+  { label: 'File d\'attente', icon: 'phone_in_talk', route: '/queue/call', roles: ['superadmin', 'radiotech'] },
 
   {
     sectionLabel: 'STATISTIQUES',
@@ -97,7 +97,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
 
   { sectionLabel: 'OUTILS', label: 'Plan du CHU', icon: 'account_balance', route: '/carte', roles: ['superadmin', 'bde', 'consultation'] },
   { label: 'Borne d\'accueil', icon: 'tablet_android', route: '/borne', roles: ['superadmin', 'bde'] },
-  { label: 'Recherche', icon: 'search', route: '/recherche', roles: ['superadmin', 'consultation', 'radiotech', 'labtech', 'bde'] },
+  { label: 'Recherche', icon: 'search', route: '/recherche', roles: ['superadmin', 'consultation', 'radiotech', 'bde'] },
   { label: 'Mon profil', icon: 'account_circle', route: '/profil', roles: ['superadmin', 'consultation', 'radiotech', 'labtech', 'bde'] },
 
   // ── RADIO ──
@@ -109,7 +109,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { sectionLabel: 'CLINIQUE', label: 'Tableau de bord', icon: 'dashboard', route: '/laboratory/dashboard', roles: ['labtech'] },
   { label: 'Réception', icon: 'inbox', route: '/laboratory/reception', roles: ['labtech'] },
   { label: 'Worklist', icon: 'science', route: '/laboratory', roles: ['labtech'] },
-  { label: 'Saisie résultats', icon: 'edit_note', route: '/labo/results', roles: ['labtech'] },
+  { label: 'Saisie résultats', icon: 'edit_note', route: '/laboratory', roles: ['labtech'] },
 
   // ── CONSULTATION ──
   // Tri/Consultation/Services moved to Doctor sidebar only.

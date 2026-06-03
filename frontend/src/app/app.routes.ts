@@ -40,8 +40,9 @@ export const routes: Routes = [
       { path: 'radiology/dashboard', loadComponent: () => import('./features/radiology/radiology-dashboard.component').then(m => m.RadiologyDashboardComponent) },
       { path: 'radiology/requests', loadComponent: () => import('./features/radiology/radiology-requests.component').then(m => m.RadiologyRequestsComponent) },
       { path: 'radiology/requests/liste', loadComponent: () => import('./features/radiology/radiology-list.component').then(m => m.RadiologyListComponent) },
-      { path: 'labo/results', loadComponent: () => import('./features/laboratory/labo-results.component').then(m => m.LaboResultsComponent) },
-      { path: 'labo/reception', loadComponent: () => import('./features/laboratory/labo-results.component').then(m => m.LaboResultsComponent) },
+      { path: 'labo/results', redirectTo: 'laboratory', pathMatch: 'full' },
+      { path: 'labo/saisie/:admissionId', loadComponent: () => import('./features/laboratory/detail/labo-request-detail.component').then(m => m.LaboRequestDetailComponent) },
+      { path: 'labo/reception', redirectTo: 'laboratory/reception', pathMatch: 'full' },
       // Lab & Radiology module routes (worklist + detail)
       { path: 'radiology', loadChildren: () => import('./features/radiology/radiology.routes').then(m => m.RADIOLOGY_ROUTES), canActivate: [roleGuard(['RadioTech', 'Admin'])] },
       { path: 'laboratory', loadChildren: () => import('./features/laboratory/laboratory.routes').then(m => m.LABORATORY_ROUTES), canActivate: [roleGuard(['LabTech', 'Admin'])] },

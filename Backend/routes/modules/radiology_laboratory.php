@@ -10,6 +10,7 @@ use App\Modules\Laboratory\Controllers\LaboDashboardController;
 use App\Modules\Laboratory\Controllers\LaboReceptionController;
 use App\Modules\Laboratory\Controllers\LaboRequestController;
 use App\Modules\Laboratory\Controllers\LaboResultController;
+use App\Modules\Laboratory\Controllers\LaboSaisieController;
 
 /*
 |--------------------------------------------------------------------------
@@ -54,11 +55,15 @@ Route::middleware(['auth'])->group(function () {
         Route::get('radiology/results/{id}/download', [RadioResultController::class, 'download']);
     });
 
-    // Laboratory requests (Doctor + Admin)
-    Route::middleware('role:Admin,Doctor')->group(function () {
+    // Laboratory requests (Doctor + LabTech + Admin)
+    Route::middleware('role:Admin,Doctor,LabTech')->group(function () {
         Route::post('laboratory/requests', [LaboRequestController::class, 'store']);
         Route::get('laboratory/requests', [LaboRequestController::class, 'index']);
         Route::get('laboratory/requests/{id}', [LaboRequestController::class, 'show']);
+    });
+
+    // Cancellation stays restricted to request creators and admins
+    Route::middleware('role:Admin,Doctor')->group(function () {
         Route::patch('laboratory/requests/{id}/cancel', [LaboRequestController::class, 'cancel']);
     });
 
@@ -71,11 +76,20 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('role:Admin,LabTech,LabAssistant,LabHeadChief')->group(function () {
         Route::get('laboratory/reception', [LaboReceptionController::class, 'index']);
         Route::patch('laboratory/reception/{id}/receive', [LaboReceptionController::class, 'receive']);
+        Route::post('laboratory/reception/{id}/start', [LaboReceptionController::class, 'start']);
     });
 
     // Laboratory worklist + results (LabTech + Admin)
     Route::middleware('role:Admin,LabTech')->group(function () {
         Route::get('laboratory/worklist', [LaboResultController::class, 'worklist']);
         Route::post('laboratory/requests/{id}/results', [LaboResultController::class, 'store']);
+    });
+
+    // Laboratory saisie (result entry) - Phase 3 & 4 (LabTech + Admin)
+    Route::middleware('role:Admin,LabTech')->group(function () {
+        Route::get('laboratory/saisie', [LaboSaisieController::class, 'index']);
+        Route::get('laboratory/saisie/{admissionId}', [LaboSaisieController::class, 'show']);
+        Route::post('laboratory/saisie/{admissionId}', [LaboSaisieController::class, 'save']);
+        Route::post('laboratory/saisie/{admissionId}/validate', [LaboSaisieController::class, 'validate']);
     });
 });

@@ -1,7 +1,6 @@
-import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
-import { PageHeaderComponent } from '../../../shared/ui/page-header/page-header.component';
 import { SpinnerComponent } from '../../../shared/ui/spinner/spinner.component';
 import { ChefApiService, Box } from '../chef.service';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -9,88 +8,140 @@ import { HttpErrorResponse } from '@angular/common/http';
 @Component({
   selector: 'app-box-list',
   standalone: true,
-  imports: [CommonModule, RouterLink, PageHeaderComponent, SpinnerComponent],
+  imports: [CommonModule, RouterLink, SpinnerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <hm-page-header
-      title="Gestion des Boxes"
-      subtitle="Liste des boxes de consultation du service"
-      icon="meeting_room">
-      <a routerLink="/chef/boxes/new" class="btn-create">
-        <span class="material-icons">add</span>
-        Créer une box
-      </a>
-    </hm-page-header>
-
-    @if (errorMessage()) {
-      <div class="error-banner">
-        <span class="material-icons">error</span>
-        {{ errorMessage() }}
+    <div class="page-content">
+      <!-- Page header -->
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Gestion des Boxes</h1>
+          <p class="page-subtitle">Liste des boxes de consultation du service</p>
+        </div>
+        <a routerLink="/chef/boxes/new" class="btn-primary">
+          <span class="material-icons">add</span>
+          Créer une box
+        </a>
       </div>
-    }
 
-    @if (loading()) {
-      <hm-spinner label="Chargement des boxes..." />
-    } @else {
-      <div class="table-container">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Nom</th>
-              <th>Médecin assigné</th>
-              <th>Statut</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (box of boxes(); track box.id) {
-              <tr>
-                <td class="cell-name">{{ box.label_fr || box.label_ar || box.name }}</td>
-                <td>{{ box.assigned_doctor?.name || '—' }}</td>
-                <td>
-                  <span class="badge" [class.badge-active]="box.is_active" [class.badge-inactive]="!box.is_active">
-                    {{ box.is_active ? 'Actif' : 'Inactif' }}
-                  </span>
-                </td>
-                <td class="cell-actions">
-                  <a [routerLink]="'/chef/boxes/' + box.id + '/edit'" class="btn-action btn-edit" title="Modifier">
-                    <span class="material-icons">edit</span>
-                  </a>
-                  <button (click)="onDelete(box)" class="btn-action btn-delete" title="Supprimer">
-                    <span class="material-icons">delete</span>
-                  </button>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="4" class="empty-state">Aucune box trouvée</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
+      <!-- Error banner -->
+      @if (errorMessage()) {
+        <div class="error-banner">
+          <span class="material-icons">error</span>
+          {{ errorMessage() }}
+        </div>
+      }
+
+      <!-- Loading spinner -->
+      @if (loading()) {
+        <hm-spinner label="Chargement des boxes..." />
+      } @else {
+        <!-- Content card -->
+        <div class="content-card">
+          <div class="card-toolbar">
+            <div class="search-input">
+              <span class="material-icons">search</span>
+              <input type="search" placeholder="Rechercher une box..." (input)="onSearch($event)" />
+            </div>
+          </div>
+
+          @if (filteredBoxes().length === 0) {
+            <!-- Empty state -->
+            <div class="empty-state">
+              <span class="material-icons empty-icon">meeting_room</span>
+              <h3 class="empty-title">Aucune box configurée</h3>
+              <p class="empty-subtitle">Cliquez sur le bouton pour en créer une.</p>
+              <a routerLink="/chef/boxes/new" class="btn-primary">
+                <span class="material-icons">add</span>
+                Créer une box
+              </a>
+            </div>
+          } @else {
+            <!-- Table -->
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Nom</th>
+                  <th>Médecin assigné</th>
+                  <th>Statut</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (box of filteredBoxes(); track box.id) {
+                  <tr>
+                    <td class="cell-name">{{ box.label_fr || box.label_ar || box.name }}</td>
+                    <td>{{ box.assigned_doctor?.name || '—' }}</td>
+                    <td>
+                      <span class="badge" [class.badge-active]="box.is_active" [class.badge-inactive]="!box.is_active">
+                        {{ box.is_active ? 'Actif' : 'Inactif' }}
+                      </span>
+                    </td>
+                    <td>
+                      <div class="cell-actions">
+                        <a [routerLink]="'/chef/boxes/' + box.id + '/edit'" class="btn-action btn-edit" title="Modifier">
+                          <span class="material-icons">edit</span>
+                        </a>
+                        <button (click)="onDelete(box)" class="btn-action btn-delete" title="Supprimer">
+                          <span class="material-icons">delete</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </div>
+      }
+    </div>
   `,
   styles: [`
-    .btn-create {
+    .page-content {
+      padding: 0;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+
+    .page-title {
+      font-size: 24px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0 0 4px 0;
+    }
+
+    .page-subtitle {
+      font-size: 14px;
+      color: #64748b;
+      margin: 0;
+    }
+
+    .btn-primary {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       padding: 10px 18px;
-      border-radius: var(--radius-md, 10px);
-      background: var(--color-primary, #00BCD4);
+      border-radius: 10px;
+      background: #0ea5e9;
       color: #fff;
       text-decoration: none;
       font-weight: 500;
       font-size: 14px;
+      border: none;
+      cursor: pointer;
       transition: background 0.2s ease;
     }
 
-    .btn-create:hover {
-      background: var(--color-primary-dark, #0097A7);
+    .btn-primary:hover {
+      background: #0284c7;
     }
 
-    .btn-create .material-icons {
+    .btn-primary .material-icons {
       font-size: 18px;
     }
 
@@ -100,7 +151,7 @@ import { HttpErrorResponse } from '@angular/common/http';
       gap: 8px;
       padding: 12px 16px;
       margin-bottom: 16px;
-      border-radius: var(--radius-md, 10px);
+      border-radius: 10px;
       background: #fef2f2;
       border: 1px solid #fecaca;
       color: #dc2626;
@@ -111,18 +162,47 @@ import { HttpErrorResponse } from '@angular/common/http';
       font-size: 20px;
     }
 
-    .loading {
-      text-align: center;
-      padding: 40px;
-      color: var(--color-text-muted, #64748b);
-      font-size: 14px;
+    .content-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+      overflow: hidden;
     }
 
-    .table-container {
-      background: var(--color-surface, #fff);
-      border-radius: var(--radius-md, 10px);
-      border: 1px solid var(--color-border, #e2e8f0);
-      overflow: hidden;
+    .card-toolbar {
+      padding: 14px 20px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .search-input {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+
+    .search-input .material-icons {
+      color: #94a3b8;
+      font-size: 18px;
+    }
+
+    .search-input input {
+      border: none;
+      background: transparent;
+      outline: none;
+      font-size: 14px;
+      width: 200px;
+      color: #0f172a;
+    }
+
+    .search-input input::placeholder {
+      color: #94a3b8;
     }
 
     .data-table {
@@ -132,21 +212,21 @@ import { HttpErrorResponse } from '@angular/common/http';
 
     .data-table th {
       text-align: left;
-      padding: 12px 16px;
+      padding: 10px 16px;
       font-size: 12px;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: var(--color-text-muted, #64748b);
-      background: var(--color-surface-alt, #f8fafc);
-      border-bottom: 1px solid var(--color-border, #e2e8f0);
+      color: #64748b;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
     }
 
     .data-table td {
-      padding: 12px 16px;
+      padding: 14px 16px;
       font-size: 14px;
-      color: var(--color-text, #0f172a);
-      border-bottom: 1px solid var(--color-border, #e2e8f0);
+      color: #0f172a;
+      border-bottom: 1px solid #e2e8f0;
     }
 
     .data-table tbody tr:last-child td {
@@ -154,7 +234,7 @@ import { HttpErrorResponse } from '@angular/common/http';
     }
 
     .data-table tbody tr:hover {
-      background: var(--color-surface-alt, #f8fafc);
+      background: rgba(0, 0, 0, 0.02);
     }
 
     .cell-name {
@@ -163,63 +243,87 @@ import { HttpErrorResponse } from '@angular/common/http';
 
     .badge {
       display: inline-block;
-      padding: 4px 10px;
-      border-radius: 20px;
+      padding: 2px 10px;
+      border-radius: 999px;
       font-size: 12px;
-      font-weight: 500;
+      font-weight: 600;
     }
 
     .badge-active {
-      background: #dcfce7;
+      background: rgba(34, 197, 94, 0.1);
       color: #16a34a;
     }
 
     .badge-inactive {
-      background: #f1f5f9;
-      color: #64748b;
+      background: rgba(239, 68, 68, 0.1);
+      color: #ef4444;
     }
 
     .cell-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 4px;
     }
 
     .btn-action {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 32px;
-      height: 32px;
-      border-radius: var(--radius-sm, 6px);
-      border: 1px solid var(--color-border, #e2e8f0);
-      background: var(--color-surface, #fff);
+      border: none;
+      background: transparent;
+      padding: 6px;
+      border-radius: 6px;
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: background 0.2s ease;
       text-decoration: none;
-      color: var(--color-text-muted, #64748b);
     }
 
     .btn-action .material-icons {
-      font-size: 16px;
+      font-size: 18px;
+    }
+
+    .btn-edit {
+      color: #0ea5e9;
     }
 
     .btn-edit:hover {
-      border-color: var(--color-primary, #00BCD4);
-      color: var(--color-primary, #00BCD4);
-      background: rgba(0, 188, 212, 0.08);
+      background: rgba(14, 165, 233, 0.08);
+    }
+
+    .btn-delete {
+      color: #ef4444;
     }
 
     .btn-delete:hover {
-      border-color: #dc2626;
-      color: #dc2626;
-      background: #fef2f2;
+      background: rgba(239, 68, 68, 0.08);
     }
 
     .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
       text-align: center;
-      padding: 40px 16px;
-      color: var(--color-text-muted, #64748b);
+    }
+
+    .empty-icon {
+      font-size: 48px;
+      color: #cbd5e1;
+      margin-bottom: 16px;
+    }
+
+    .empty-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #0f172a;
+      margin: 0 0 6px 0;
+    }
+
+    .empty-subtitle {
+      font-size: 14px;
+      color: #64748b;
+      margin: 0 0 20px 0;
     }
   `]
 })
@@ -230,13 +334,30 @@ export class BoxListComponent implements OnInit {
   readonly boxes = signal<Box[]>([]);
   readonly loading = signal(true);
   readonly errorMessage = signal('');
+  readonly searchTerm = signal('');
+
+  readonly filteredBoxes = computed(() => {
+    const term = this.searchTerm().toLowerCase().trim();
+    const allBoxes = this.boxes();
+    if (!term) return allBoxes;
+    return allBoxes.filter(box =>
+      (box.label_fr?.toLowerCase().includes(term)) ||
+      (box.label_ar?.toLowerCase().includes(term)) ||
+      (box.name?.toLowerCase().includes(term))
+    );
+  });
 
   ngOnInit(): void {
     this.loadBoxes();
   }
 
+  onSearch(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.searchTerm.set(input.value);
+  }
+
   onDelete(box: Box): void {
-    const confirmed = window.confirm(`Supprimer la box "${box.label_ar}" ?`);
+    const confirmed = window.confirm(`Supprimer la box "${box.label_fr || box.label_ar}" ?`);
     if (!confirmed) return;
 
     this.errorMessage.set('');

@@ -4,6 +4,8 @@ namespace App\Modules\Laboratory\Controllers;
 
 use App\Events\ResultReady;
 use App\Http\Controllers\Controller;
+use App\Modules\ClinicalCore\Models\Admission;
+use App\Modules\Laboratory\Models\LaboDemande;
 use App\Modules\Laboratory\Requests\StoreLaboResultRequest;
 use App\Modules\Laboratory\Services\LaboResultService;
 use Illuminate\Http\JsonResponse;
@@ -39,8 +41,6 @@ class LaboResultController extends Controller
             'date', 'date_from', 'date_to', 'urgency', 'search', 'per_page',
         ]);
 
-        $worklist = $this->laboResultService->getWorklist($filters);
-
-        return response()->json($worklist);
+        return response()->json($this->laboResultService->getWorklist($filters));
     }
 }

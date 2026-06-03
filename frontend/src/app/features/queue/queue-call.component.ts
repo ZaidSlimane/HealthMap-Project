@@ -933,6 +933,17 @@ export class QueueCallComponent implements OnInit {
     return map[s] ?? s;
   }
 
+  consultationStatusLabel(s: string): string {
+    const map: Record<string, string> = {
+      in_progress: 'En cours',
+      completed: 'Terminée',
+      recalled: 'Rappelé',
+      observation: 'En observation',
+      admitted: 'Admis',
+    };
+    return map[s] ?? s;
+  }
+
   private loadBoxInfo(): void {
     const boxId = this.boxId();
     const serviceId = this.serviceId();
@@ -993,7 +1004,7 @@ export class QueueCallComponent implements OnInit {
           id: c.id,
           consultation_date: c.consultation_date || c.started_at,
           patient_name: c.patient ? `${c.patient.name} ${c.patient.first_name}` : `Patient #${c.patient_id}`,
-          motif: c.motif || c.status || '—',
+          motif: c.motif || this.consultationStatusLabel(c.status) || '—',
           diagnostic: c.diagnostic,
         }));
         this.consultationHistory.set(items);

@@ -49,13 +49,23 @@ class NotificationController extends Controller
 
         if ($isAdmin || $isDoctor) {
             // Doctors see how many of their requests have completed results
-            $labResultsReady = LaboDemande::where('status', 'completed')
-                ->where('requested_by', $user->id)
-                ->count();
+            if ($isAdmin) {
+                // Admin sees ALL completed results across all doctors
+                $labResultsReady = LaboDemande::where('status', 'completed')
+                    ->count();
 
-            $radioResultsReady = RadioDemande::where('status', 'completed')
-                ->where('requested_by', $user->id)
-                ->count();
+                $radioResultsReady = RadioDemande::where('status', 'completed')
+                    ->count();
+            } else {
+                // Doctor sees only their own completed results
+                $labResultsReady = LaboDemande::where('status', 'completed')
+                    ->where('requested_by', $user->id)
+                    ->count();
+
+                $radioResultsReady = RadioDemande::where('status', 'completed')
+                    ->where('requested_by', $user->id)
+                    ->count();
+            }
 
             $counts['results_ready'] = $labResultsReady + $radioResultsReady;
         }

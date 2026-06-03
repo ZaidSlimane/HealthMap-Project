@@ -14,11 +14,12 @@
   &.collapsed {
     width: var(--sidebar-collapsed-width);
 
-    .logo-health, .logo-map { display: none; }
+    .logo-full { display: none; }
+    .logo-collapsed { display: block !important; }
     .nav-label, .chevron, .nav-badge { display: none; }
     .nav-item-inner, .nav-group-header { justify-content: center; padding: 0; }
     .copyright { display: none; }
-    .sidebar-logo .logo-icon { margin: 0 auto; }
+    .sidebar-logo { justify-content: center; padding: 0 8px; }
   }
 }
 
@@ -29,27 +30,18 @@
   border-bottom: 1px solid rgba(255,255,255,0.06);
   flex-shrink: 0;
 
-  .logo-icon {
-    width: 30px; height: 30px;
-    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
-    border-radius: 8px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 11px; font-weight: 800; color: white;
-    flex-shrink: 0;
-    box-shadow: 0 2px 8px rgba(0,188,212,0.4);
-    font-family: var(--font-heading);
+  .logo-full {
+    height: 32px;
+    width: auto;
+    object-fit: contain;
+    display: block;
   }
 
-  .logo-health {
-    color: white;
-    font-size: 16px; font-weight: 700;
-    font-family: var(--font-heading);
-  }
-
-  .logo-map {
-    color: var(--color-primary);
-    font-size: 16px; font-weight: 700;
-    font-family: var(--font-heading);
+  .logo-collapsed {
+    height: 28px;
+    width: auto;
+    object-fit: contain;
+    display: none;
   }
 }
 

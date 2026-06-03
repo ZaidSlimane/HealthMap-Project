@@ -27,27 +27,28 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryS
       <div class="forecast-header">
         <div>
           <p class="eyebrow">Prévision des lits</p>
-          <h4>Projection sur {{ window() }} jours</h4>
+          <h4>Prédiction d'occupation sur {{ window() }} jours</h4>
           <p class="forecast-copy">
             La courbe affiche la tendance d'occupation du service et met en avant le seuil critique.
           </p>
         </div>
 
-        <div class="forecast-status" [class.forecast-status--error]="error()" [class.forecast-status--live]="!error() && !loading()">
+        <button class="forecast-status" [class.forecast-status--error]="error()" [class.forecast-status--live]="!error() && !loading()" (click)="refresh()" [disabled]="loading()">
           <span class="forecast-status__dot"></span>
           @if (loading()) {
             Chargement
           } @else if (error()) {
             Données indisponibles
           } @else {
-            Données actualisées
+            <span class="material-icons refresh-icon">refresh</span>
+            Actualiser
           }
-        </div>
+        </button>
       </div>
 
       <div class="forecast-summary">
         <div class="summary-tile summary-tile--accent">
-          <span>Occupation aujourd'hui</span>
+          <span>Prédiction sur {{ window() === 7 ? '7J' : '30J' }}</span>
           <strong>
             @if (loading() || error()) {
               --
@@ -58,7 +59,8 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryS
         </div>
         <div class="summary-tile">
           <span>Seuil critique</span>
-          <strong>85%</strong>
+          <strong>{{ threshold() }}%</strong>
+          <small class="threshold-hint">85% recommandé</small>
         </div>
         <div class="summary-tile summary-tile--toggle">
           <span>Fenêtre</span>
@@ -76,6 +78,16 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryS
               30J
             </button>
           </div>
+          <label class="threshold-control">
+            <span>Paramétrer le seuil</span>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              [value]="threshold()"
+              (change)="setThreshold($any($event.target).valueAsNumber)">
+          </label>
         </div>
       </div>
 
@@ -172,6 +184,22 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryS
       background: #ecfdf5;
       color: #166534;
       border-color: rgba(34, 197, 94, 0.2);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .forecast-status--live:hover {
+      background: #dcfce7;
+      border-color: rgba(34, 197, 94, 0.4);
+    }
+
+    .forecast-status--live:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .refresh-icon {
+      font-size: 16px;
     }
 
     .forecast-status__dot {
@@ -210,6 +238,14 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryS
       color: var(--color-text, #0f172a);
     }
 
+    .threshold-hint {
+      display: block;
+      margin-top: 6px;
+      font-size: 11px;
+      color: inherit;
+      opacity: 0.8;
+    }
+
     .summary-tile--accent {
       background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(14, 165, 233, 0.95) 100%);
       border-color: transparent;
@@ -224,6 +260,7 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryS
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      gap: 10px;
     }
 
     .window-toggle {
@@ -256,6 +293,32 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryS
     .toggle-btn:not(.toggle-btn--active):hover {
       background: #e2e8f0;
       color: #0f172a;
+    }
+
+    .threshold-control {
+      display: grid;
+      gap: 6px;
+    }
+
+    .threshold-control span {
+      margin-bottom: 0;
+      font-size: 12px;
+      color: var(--color-text-muted, #64748b);
+    }
+
+    .threshold-control input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #0f172a;
+      font-size: 14px;
+    }
+
+    .threshold-control input:focus {
+      outline: 2px solid rgba(14, 165, 233, 0.25);
+      outline-offset: 1px;
     }
 
     .state-panel {
@@ -354,6 +417,7 @@ export class BedForecastComponent implements OnInit, OnDestroy {
   readonly error = signal(false);
   readonly errorMessage = signal('Prévision indisponible. Veuillez réessayer plus tard.');
   readonly window = signal<7 | 30>(30);
+  readonly threshold = signal(85);
 
   readonly visibleForecast = computed(() => this.forecast().slice(0, this.window()));
 
@@ -386,6 +450,37 @@ export class BedForecastComponent implements OnInit, OnDestroy {
   setWindow(days: 7 | 30): void {
     this.window.set(days);
     this.updateChart();
+  }
+
+  setThreshold(value: number): void {
+    if (!Number.isFinite(value)) {
+      return;
+    }
+
+    const normalized = Math.min(100, Math.max(0, Math.round(value)));
+    this.threshold.set(normalized);
+    this.updateChart();
+  }
+
+  refresh(): void {
+    this.loading.set(true);
+    this.error.set(false);
+    this.chartInitialized = false;
+    this.chart?.destroy();
+    this.chart = null;
+
+    this.chefApi.getOccupancyForecast().subscribe({
+      next: (data) => {
+        this.forecast.set(data);
+        this.loading.set(false);
+        setTimeout(() => this.initChart(), 50);
+      },
+      error: (err) => {
+        this.setErrorMessage(err);
+        this.error.set(true);
+        this.loading.set(false);
+      },
+    });
   }
 
   private setErrorMessage(err: unknown): void {
@@ -431,9 +526,12 @@ export class BedForecastComponent implements OnInit, OnDestroy {
     yScale.ticks.stepSize = yMax <= 20 ? 5 : 20;
 
     const annotations = (this.chart.options.plugins as any).annotation.annotations;
-    annotations.threshold.display = yMax >= 85;
+    annotations.threshold.yMin = this.threshold();
+    annotations.threshold.yMax = this.threshold();
+    annotations.threshold.display = yMax >= this.threshold();
     if (annotations.threshold.label) {
-      annotations.threshold.label.display = yMax >= 85;
+      annotations.threshold.label.display = yMax >= this.threshold();
+      annotations.threshold.label.content = `Seuil critique (${this.threshold()}%)`;
     }
 
     this.chart.update('none');
@@ -515,15 +613,15 @@ export class BedForecastComponent implements OnInit, OnDestroy {
             annotations: {
               threshold: {
                 type: 'line',
-                yMin: 85,
-                yMax: 85,
+                yMin: this.threshold(),
+                yMax: this.threshold(),
                 borderColor: '#dc2626',
                 borderWidth: 2,
                 borderDash: [6, 4],
-                display: yMax >= 85,
+                display: yMax >= this.threshold(),
                 label: {
-                  display: yMax >= 85,
-                  content: 'Seuil critique (85%)',
+                  display: yMax >= this.threshold(),
+                  content: `Seuil critique (${this.threshold()}%)`,
                   position: 'end'
                 }
               }
