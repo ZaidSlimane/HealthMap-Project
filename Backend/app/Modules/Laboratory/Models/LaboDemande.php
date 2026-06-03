@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Modules\ClinicalCore\Models\Consultation;
+use App\Modules\ClinicalCore\Models\Admission;
 use App\Modules\Auth\Models\User;
 
 class LaboDemande extends Model
@@ -32,6 +33,11 @@ class LaboDemande extends Model
     public function consultation(): BelongsTo
     {
         return $this->belongsTo(Consultation::class);
+    }
+
+    public function admission(): BelongsTo
+    {
+        return $this->belongsTo(Admission::class);
     }
 
     public function items(): HasMany

@@ -97,19 +97,10 @@
 
 /* Logo (white on dark teal panel) */
 .brand-logo {
-  .logo-health {
-    font-family: var(--font-brand);
-    font-size: 36px;
-    font-weight: 700;
-    color: rgba(255,255,255,0.95);
-    letter-spacing: -0.5px;
-  }
-  .logo-map {
-    font-family: var(--font-brand);
-    font-size: 36px;
-    font-weight: 700;
-    color: rgba(255,255,255,0.55);
-    letter-spacing: -0.5px;
+  .logo-img {
+    height: 48px;
+    width: auto;
+    object-fit: contain;
   }
 }
 
@@ -215,19 +206,10 @@
 .form-logo {
   margin-bottom: 20px;
 
-  .logo-health {
-    font-family: var(--font-brand);
-    font-size: 28px;
-    font-weight: 700;
-    color: #1A2332;
-    letter-spacing: -0.3px;
-  }
-  .logo-map {
-    font-family: var(--font-brand);
-    font-size: 28px;
-    font-weight: 700;
-    color: var(--color-primary);
-    letter-spacing: -0.3px;
+  .logo-img {
+    height: 36px;
+    width: auto;
+    object-fit: contain;
   }
 }
 

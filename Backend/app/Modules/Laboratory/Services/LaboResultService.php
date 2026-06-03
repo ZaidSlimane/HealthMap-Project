@@ -59,7 +59,13 @@ class LaboResultService
     public function getWorklist(array $filters): LengthAwarePaginator
     {
         $query = LaboDemande::whereIn('status', ['pending', 'in_progress'])
-            ->with(['items', 'consultation.patient', 'requestedBy']);
+            ->with([
+                'items',
+                'consultation.patient',
+                'consultation.admission.patient',
+                'admission.patient',
+                'requestedBy',
+            ]);
 
         if (!empty($filters['date'])) {
             $query->whereDate('created_at', $filters['date']);

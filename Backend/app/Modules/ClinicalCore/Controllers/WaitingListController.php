@@ -75,6 +75,15 @@ class WaitingListController extends BaseResourceController
         $entry = WaitingList::findOrFail($id);
         $this->assertTransition($entry, ['called']);
 
+        // Guard: only one active consultation per box at a time
+        $activeInBox = Consultation::where('box_id', $entry->box_id)
+            ->where('status', 'in_progress')
+            ->exists();
+
+        if ($activeInBox) {
+            abort(422, 'Une consultation est déjà en cours dans cette box. Veuillez la terminer avant d\'en démarrer une nouvelle.');
+        }
+
         $entry->update([
             'status' => 'en_consultation',
             'consultation_at' => now(),

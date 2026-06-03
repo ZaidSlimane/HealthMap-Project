@@ -230,7 +230,8 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // Pure clinical: write privilege only for doctors (and Admin for ops).
-    Route::middleware('role:Admin,Doctor')->group(function () {
+    // ChefService gets read access to dossier, consultations, and clinical data.
+    Route::middleware('role:Admin,Doctor,ChefService')->group(function () {
         Route::get('admissions/{id}/dossier', [DossierController::class, 'show']);
         Route::apiResource('consultations', ConsultationController::class);
         Route::apiResource('consultation-symptoms', ConsultationSymptomController::class);

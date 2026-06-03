@@ -1,5 +1,5 @@
-import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Component, ChangeDetectionStrategy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PageHeaderComponent } from '../../../shared/ui/page-header/page-header.component';
@@ -7,12 +7,14 @@ import { SpinnerComponent } from '../../../shared/ui/spinner/spinner.component';
 import { LaboService } from '../services/labo.service';
 
 interface SubAnalysisEntry {
+  index: number;
   sub_analysis_id: number;
   name: string;
   unit: string;
   ref_min: number | null;
   ref_max: number | null;
-  numeric_value: number | null;
+  numeric_value: string | number | null;
+  observation: string;
 }
 
 interface AnalysisGroup {
@@ -26,13 +28,10 @@ interface AnalysisGroup {
   imports: [CommonModule, FormsModule, PageHeaderComponent, SpinnerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <hm-page-header
-      title="Détail de la demande biologique"
-      subtitle="Saisie des résultats"
-      icon="science">
-      <button class="btn-back" (click)="goBack()">
-        <span class="material-icons">arrow_back</span>
-        Retour au worklist
+    <hm-page-header title="Résultat biologique" subtitle="Saisie des résultats" icon="science">
+      <button class="btn-back" type="button" (click)="goBack()">
+        <span class="material-icons">folder_open</span>
+        Revenir à la liste
       </button>
     </hm-page-header>
 
@@ -44,79 +43,88 @@ interface AnalysisGroup {
         {{ errorMessage() }}
       </div>
     } @else {
-      <div class="detail-grid">
-        <!-- Patient Info -->
-        <div class="info-cards">
-          <div class="info-card card-blue">
-            <span class="material-icons">person</span>
-            <div>
-              <div class="info-label">Patient</div>
-              <div class="info-value">{{ request()?.patient?.nom }} {{ request()?.patient?.prenom }}</div>
-            </div>
-          </div>
-          <div class="info-card card-green">
-            <span class="material-icons">science</span>
-            <div>
-              <div class="info-label">Analyses demandées</div>
-              <div class="info-value">{{ getItemCount() }} élément(s)</div>
-            </div>
-          </div>
-          <div class="info-card card-orange">
-            <span class="material-icons">priority_high</span>
-            <div>
-              <div class="info-label">Urgence</div>
-              <div class="info-value">{{ request()?.urgency === 'urgente' ? 'Urgente' : 'Normale' }}</div>
-            </div>
+      <div class="page-shell">
+        <div class="patient-banner">
+          <div>
+            <div class="patient-line"><strong>Nom Prenom :</strong> {{ patientDisplayName() }}</div>
+            <div class="patient-line"><strong>Date de naissance :</strong> {{ patientBirthDate() }}</div>
           </div>
         </div>
 
-        <!-- Result Entry Form -->
-        <div class="form-section">
-          <h3 class="section-title">Saisie des résultats</h3>
-
-          @for (group of analysisGroups(); track group.name) {
-            <div class="analysis-group">
-              <h4 class="group-title">{{ group.name }}</h4>
-              <div class="sub-analyses-table">
+        <div class="table-card">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th>No</th>
+                <th>Sous Analyse</th>
+                <th>Resultat</th>
+                <th>Valeurs normal</th>
+                <th>Observation</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (analysisGroups().length === 0) {
+                <tr>
+                  <td colspan="6" class="empty-row">
+                    Aucune analyse à afficher pour cette demande.
+                  </td>
+                </tr>
+              } @else {
+              @for (group of analysisGroups(); track group.name) {
+                <tr class="group-row">
+                  <td colspan="6">{{ group.name }}</td>
+                </tr>
                 @for (sub of group.sub_analyses; track sub.sub_analysis_id) {
-                  <div class="sub-analysis-row">
-                    <div class="sub-name">{{ sub.name }}</div>
-                    <div class="sub-input">
-                      <input
-                        type="number"
-                        class="numeric-input"
-                        [placeholder]="getRefPlaceholder(sub)"
-                        [(ngModel)]="sub.numeric_value"
-                        step="any" />
-                      <span class="unit-label">{{ sub.unit || '' }}</span>
-                    </div>
-                    @if (sub.ref_min !== null || sub.ref_max !== null) {
-                      <div class="ref-range">
-                        Réf: {{ sub.ref_min ?? '—' }} - {{ sub.ref_max ?? '—' }}
+                  <tr>
+                    <td class="cell-center">{{ sub.index }}</td>
+                    <td>{{ sub.name }}</td>
+                    <td>
+                      <div class="result-input-group">
+                        <input
+                          type="text"
+                          class="result-input"
+                          [(ngModel)]="sub.numeric_value" />
+                        <span class="unit-label">{{ sub.unit || '' }}</span>
                       </div>
-                    }
-                  </div>
+                    </td>
+                    <td>
+                      <input class="normal-input" [value]="getRefPlaceholder(sub)" readonly />
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        class="observation-input"
+                        [(ngModel)]="sub.observation" />
+                    </td>
+                    <td class="cell-center">
+                      <button type="button" class="delete-btn" (click)="clearRow(sub)">
+                        <span class="material-icons">delete</span>
+                      </button>
+                    </td>
+                  </tr>
                 }
-              </div>
-            </div>
-          }
+              }
+              }
+            </tbody>
+          </table>
+        </div>
 
-          @if (submitError()) {
-            <div class="error-banner">
-              <span class="material-icons">error</span>
-              {{ submitError() }}
-            </div>
-          }
+        @if (submitError()) {
+          <div class="error-banner">
+            <span class="material-icons">error</span>
+            {{ submitError() }}
+          </div>
+        }
 
-          <button
-            class="btn-submit"
-            [disabled]="submitting()"
-            (click)="onSubmit()">
+        <div class="form-footer">
+          <button class="btn-back-secondary" type="button" (click)="goBack()">Retour</button>
+          <button class="btn-submit" type="button" [disabled]="submitting()" (click)="onSubmit()">
             @if (submitting()) {
               <hm-spinner [size]="16" [inline]="true" />
             }
             <span class="material-icons">save</span>
-            Enregistrer les résultats
+            Enregistrer
           </button>
         </div>
       </div>
@@ -128,22 +136,132 @@ interface AnalysisGroup {
       align-items: center;
       gap: 6px;
       padding: 8px 16px;
-      border-radius: var(--radius-sm, 6px);
-      border: 1px solid var(--color-border, #e2e8f0);
-      background: var(--color-surface, #fff);
-      color: var(--color-text, #0f172a);
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      color: #0f172a;
       font-size: 13px;
       font-weight: 500;
       cursor: pointer;
-      transition: all 0.2s ease;
     }
 
-    .btn-back:hover {
-      background: var(--color-surface-alt, #f8fafc);
+    .page-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
 
-    .btn-back .material-icons {
-      font-size: 16px;
+    .patient-banner {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .patient-line {
+      font-size: 14px;
+      color: #0f172a;
+      margin: 2px 0;
+    }
+
+    .table-card {
+      border: 1px solid #d8e3ea;
+      overflow: auto;
+      background: #fff;
+    }
+
+    .results-table {
+      width: 100%;
+      min-width: 980px;
+      border-collapse: collapse;
+    }
+
+    .results-table th {
+      background: #1298cd;
+      color: #fff;
+      padding: 12px 10px;
+      text-align: left;
+      font-size: 13px;
+      border-right: 1px solid rgba(255,255,255,0.35);
+    }
+
+    .results-table td {
+      padding: 10px;
+      border-bottom: 1px solid #e5edf3;
+      vertical-align: middle;
+    }
+
+    .group-row td {
+      background: #1aace2;
+      color: #fff;
+      font-weight: 700;
+      text-align: center;
+      text-transform: uppercase;
+      border-bottom: none;
+    }
+
+    .empty-row {
+      text-align: center;
+      padding: 22px 12px;
+      color: #64748b;
+      background: #fff;
+    }
+
+    .cell-center { text-align: center; }
+
+    .result-input-group {
+      display: flex;
+      align-items: stretch;
+      max-width: 220px;
+    }
+
+    .result-input {
+      flex: 1;
+      min-width: 90px;
+      padding: 8px 10px;
+      border: 1px solid #d1e6d6;
+      border-right: none;
+      background: #15995f;
+      color: #fff;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .unit-label {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 10px;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #475569;
+      font-size: 13px;
+    }
+
+    .normal-input,
+    .observation-input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      font-size: 13px;
+      color: #334155;
+      background: #fff;
+    }
+
+    .normal-input {
+      background: #fafafa;
+    }
+
+    .delete-btn {
+      width: 34px;
+      height: 34px;
+      border: none;
+      border-radius: 4px;
+      background: #ff6b3d;
+      color: #fff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .error-banner {
@@ -151,197 +269,43 @@ interface AnalysisGroup {
       align-items: center;
       gap: 8px;
       padding: 12px 16px;
-      margin-bottom: 16px;
-      border-radius: var(--radius-md, 10px);
+      border-radius: 10px;
       background: #fef2f2;
       border: 1px solid #fecaca;
       color: #dc2626;
-      font-size: 14px;
     }
 
-    .error-banner .material-icons {
-      font-size: 20px;
-    }
-
-    .detail-grid {
+    .form-footer {
       display: flex;
-      flex-direction: column;
-      gap: 24px;
-    }
-
-    .info-cards {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
-    }
-
-    .info-card {
-      display: flex;
+      justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      padding: 16px;
-      border-radius: var(--radius-md, 10px);
-      border: 1px solid var(--color-border, #e2e8f0);
     }
 
-    .info-card .material-icons {
-      font-size: 28px;
-      padding: 8px;
-      border-radius: 8px;
-    }
-
-    .card-blue {
-      background: #eff6ff;
-    }
-    .card-blue .material-icons {
-      color: #2563eb;
-      background: rgba(37, 99, 235, 0.1);
-    }
-
-    .card-green {
-      background: #f0fdf4;
-    }
-    .card-green .material-icons {
-      color: #16a34a;
-      background: rgba(22, 163, 106, 0.1);
-    }
-
-    .card-orange {
-      background: #fffbeb;
-    }
-    .card-orange .material-icons {
-      color: #d97706;
-      background: rgba(217, 119, 6, 0.1);
-    }
-
-    .info-label {
-      font-size: 12px;
-      color: var(--color-text-muted, #64748b);
-      font-weight: 500;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .info-value {
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--color-text, #0f172a);
-      margin-top: 2px;
-    }
-
-    .form-section {
-      background: var(--color-surface, #fff);
-      border: 1px solid var(--color-border, #e2e8f0);
-      border-radius: var(--radius-md, 10px);
-      padding: 20px;
-    }
-
-    .section-title {
-      margin: 0 0 16px;
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--color-text, #0f172a);
-    }
-
-    .analysis-group {
-      margin-bottom: 20px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--color-border, #e2e8f0);
-    }
-
-    .analysis-group:last-of-type {
-      border-bottom: none;
-      margin-bottom: 16px;
-    }
-
-    .group-title {
-      margin: 0 0 12px;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--color-primary, #00BCD4);
-    }
-
-    .sub-analyses-table {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .sub-analysis-row {
-      display: grid;
-      grid-template-columns: 1fr 200px auto;
-      align-items: center;
-      gap: 12px;
-      padding: 8px 12px;
-      background: var(--color-surface-alt, #f8fafc);
-      border-radius: var(--radius-sm, 6px);
-    }
-
-    .sub-name {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--color-text, #0f172a);
-    }
-
-    .sub-input {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .numeric-input {
-      width: 120px;
-      padding: 6px 10px;
-      border: 1px solid var(--color-border, #e2e8f0);
-      border-radius: var(--radius-sm, 6px);
-      font-size: 13px;
-      text-align: right;
-      transition: border-color 0.2s ease;
-    }
-
-    .numeric-input:focus {
-      outline: none;
-      border-color: var(--color-primary, #00BCD4);
-    }
-
-    .unit-label {
-      font-size: 12px;
-      color: var(--color-text-muted, #64748b);
-      min-width: 40px;
-    }
-
-    .ref-range {
-      font-size: 11px;
-      color: var(--color-text-muted, #64748b);
-      white-space: nowrap;
+    .btn-back-secondary {
+      padding: 10px 18px;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #334155;
+      border-radius: 6px;
+      cursor: pointer;
     }
 
     .btn-submit {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 10px 20px;
-      border-radius: var(--radius-md, 10px);
-      background: var(--color-primary, #00BCD4);
-      color: #fff;
+      padding: 10px 18px;
       border: none;
-      font-size: 14px;
-      font-weight: 500;
+      border-radius: 6px;
+      background: #16a34a;
+      color: #fff;
+      font-weight: 600;
       cursor: pointer;
-      transition: background 0.2s ease;
-    }
-
-    .btn-submit:hover:not(:disabled) {
-      background: var(--color-primary-dark, #0097A7);
     }
 
     .btn-submit:disabled {
       opacity: 0.6;
       cursor: not-allowed;
-    }
-
-    .btn-submit .material-icons {
-      font-size: 18px;
     }
   `]
 })
@@ -352,22 +316,39 @@ export class LaboRequestDetailComponent implements OnInit {
 
   readonly request = signal<any>(null);
   readonly analysisGroups = signal<AnalysisGroup[]>([]);
+  readonly catalog = signal<any[]>([]);
   readonly loading = signal(true);
   readonly errorMessage = signal('');
   readonly submitError = signal('');
   readonly submitting = signal(false);
 
   ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
-    this.loadRequest(id);
+    this.laboService.getCatalog().subscribe({
+      next: (catalog) => {
+        this.catalog.set(Array.isArray(catalog) ? catalog : []);
+        if (this.request()) {
+          this.buildAnalysisGroups(this.request());
+        }
+      },
+      error: () => this.catalog.set([])
+    });
+    const idParam = this.route.snapshot.paramMap.get('id') ?? this.route.snapshot.paramMap.get('admissionId');
+    this.loadRequest(Number(idParam));
   }
 
   goBack(): void {
     this.router.navigate(['/laboratory']);
   }
 
-  getItemCount(): number {
-    return this.request()?.items?.length || 0;
+  patientDisplayName(): string {
+    const p = this.request()?.patient;
+    if (!p) return '—';
+    return [p.nom ?? p.name, p.prenom ?? p.first_name].filter(Boolean).join(' ') || '—';
+  }
+
+  patientBirthDate(): string {
+    const dob = this.request()?.patient?.date_of_birth;
+    return dob ? new Date(dob).toLocaleString('fr-FR') : '—';
   }
 
   getRefPlaceholder(sub: SubAnalysisEntry): string {
@@ -377,39 +358,34 @@ export class LaboRequestDetailComponent implements OnInit {
     return 'Valeur';
   }
 
+  clearRow(sub: SubAnalysisEntry): void {
+    sub.numeric_value = null;
+    sub.observation = '';
+  }
+
   onSubmit(): void {
-    const groups = this.analysisGroups();
-    const results: { sub_analysis_id: number; numeric_value: number }[] = [];
-
-    for (const group of groups) {
-      for (const sub of group.sub_analyses) {
-        if (sub.numeric_value !== null && sub.numeric_value !== undefined) {
-          results.push({
-            sub_analysis_id: sub.sub_analysis_id,
-            numeric_value: sub.numeric_value
-          });
-        }
-      }
-    }
-
-    if (results.length === 0) {
-      this.submitError.set('Veuillez saisir au moins un résultat.');
-      return;
-    }
+    const results = this.analysisGroups().flatMap(group =>
+      group.sub_analyses.map(sub => ({
+        sub_analysis_name: sub.name,
+        numeric_value: sub.numeric_value !== null && sub.numeric_value !== '' ? Number(sub.numeric_value) : null,
+        text_value: sub.observation || null,
+        unit: sub.unit || null,
+        reference_range: this.getRefPlaceholder(sub),
+        labo_demande_item_id: sub.sub_analysis_id,
+      }))
+    );
 
     this.submitError.set('');
     this.submitting.set(true);
 
-    const id = this.request()?.id;
-    this.laboService.enterResults(id, results).subscribe({
+    this.laboService.enterResults(this.request()?.id, results).subscribe({
       next: () => {
         this.submitting.set(false);
         this.router.navigate(['/laboratory']);
       },
       error: (err) => {
         this.submitting.set(false);
-        const msg = err.error?.message || 'Erreur lors de la soumission des résultats.';
-        this.submitError.set(msg);
+        this.submitError.set(err.error?.message || 'Erreur lors de la soumission des résultats.');
       }
     });
   }
@@ -431,41 +407,43 @@ export class LaboRequestDetailComponent implements OnInit {
   }
 
   private buildAnalysisGroups(data: any): void {
+    if (!data) {
+      this.analysisGroups.set([]);
+      return;
+    }
+
     const groups: AnalysisGroup[] = [];
+    let rowIndex = 1;
+    const catalog = this.catalog();
 
-    if (data?.items) {
-      for (const item of data.items) {
-        const analyse = item.analyse || item.labo_analyse;
-        if (analyse) {
-          const subAnalyses = (analyse.sub_analyses || analyse.labo_s_analyses || []).map((sa: any) => ({
-            sub_analysis_id: sa.id,
-            name: sa.name || sa.designation,
-            unit: sa.unit || sa.unite || '',
-            ref_min: sa.ref_min ?? sa.valeur_min ?? null,
-            ref_max: sa.ref_max ?? sa.valeur_max ?? null,
-            numeric_value: null
-          }));
-          groups.push({ name: analyse.name || analyse.designation, sub_analyses: subAnalyses });
-        }
+    for (const item of (data?.items ?? [])) {
+      const analysis = item.analysis || this.resolveCatalogEntry(item, catalog);
+      const groupName = analysis?.name || analysis?.designation || analysis?.libel_analyse || 'Analyse';
+      const subAnalysesRaw = analysis?.analyses?.length ? analysis.analyses : [analysis ?? item];
 
-        // If it's a panel (billon), it may contain multiple analyses
-        const billon = item.billon || item.labo_billon;
-        if (billon && billon.analyses) {
-          for (const an of billon.analyses) {
-            const subAnalyses = (an.sub_analyses || an.labo_s_analyses || []).map((sa: any) => ({
-              sub_analysis_id: sa.id,
-              name: sa.name || sa.designation,
-              unit: sa.unit || sa.unite || '',
-              ref_min: sa.ref_min ?? sa.valeur_min ?? null,
-              ref_max: sa.ref_max ?? sa.valeur_max ?? null,
-              numeric_value: null
-            }));
-            groups.push({ name: an.name || an.designation, sub_analyses: subAnalyses });
-          }
-        }
-      }
+      const sub_analyses = subAnalysesRaw.map((sa: any, idx: number) => ({
+        index: rowIndex + idx,
+        sub_analysis_id: sa.id ?? sa.sub_analysis_id ?? analysis?.id ?? item.id,
+        name: sa.name || sa.designation || sa.libel_analyse || groupName,
+        unit: sa.unit || sa.unite || '',
+        ref_min: sa.ref_min ?? sa.valeur_min ?? null,
+        ref_max: sa.ref_max ?? sa.valeur_max ?? null,
+        numeric_value: null,
+        observation: '',
+      }));
+
+      rowIndex += sub_analyses.length;
+      groups.push({ name: groupName, sub_analyses });
     }
 
     this.analysisGroups.set(groups);
+  }
+
+  private resolveCatalogEntry(item: any, catalog: any[]): any | null {
+    if (!catalog.length) return item;
+    if (item.item_type === 'panel') {
+      return catalog.find(c => c.type === 'panel' && Number(c.id) === Number(item.item_id)) ?? null;
+    }
+    return catalog.find(c => c.type === 'analysis' && Number(c.id) === Number(item.item_id)) ?? null;
   }
 }

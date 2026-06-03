@@ -7,6 +7,9 @@ export interface DashboardKpi {
   service_name: string;
   box_count: number;
   doctor_count: number;
+  total_beds: number;
+  occupied_beds: number;
+  occupancy_pct: number;
   today_patient_count: number;
   active_consultation_count: number;
 }
@@ -46,6 +49,19 @@ export interface ForecastDay {
   day: number;
   date: string;
   occupancy_pct: number;
+}
+
+export interface ServicePatient {
+  id: number;
+  patient_id: number;
+  patient_name: string;
+  age: number | null;
+  gender: string;
+  bed_number: string;
+  date_admission: string;
+  dms: number;
+  motif: string;
+  status: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -93,5 +109,9 @@ export class ChefApiService {
     return this.http.get<ForecastDay[]>(
       `${environment.baseUrl}/predictions/occupancy`
     );
+  }
+
+  getServicePatients(): Observable<ServicePatient[]> {
+    return this.http.get<ServicePatient[]>(`${this.API}/patients`);
   }
 }

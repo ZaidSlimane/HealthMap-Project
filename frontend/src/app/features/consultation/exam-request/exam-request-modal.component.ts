@@ -21,6 +21,22 @@ interface CatalogItem {
   type?: string;
 }
 
+interface AnalysisItem {
+  id: number;
+  name: string;
+  code?: string;
+  type: 'analysis';
+  groupe?: string;
+}
+
+interface PanelItem {
+  id: number;
+  name: string;
+  type: 'panel';
+  analyses: AnalysisItem[];
+  expanded: boolean;
+}
+
 @Component({
   selector: 'app-exam-request-modal',
   standalone: true,
@@ -57,25 +73,91 @@ interface CatalogItem {
                 <div class="spinner-ring"></div>
                 <span>Chargement du catalogue...</span>
               </div>
-            } @else if (filteredItems().length === 0) {
-              <div class="empty-state">
-                <span class="material-icons">search_off</span>
-                <p>Aucun examen trouvé</p>
-              </div>
-            } @else {
-              @for (item of filteredItems(); track item.id) {
-                <label class="checkbox-item">
-                  <input
-                    type="checkbox"
-                    [checked]="isSelected(item)"
-                    (change)="toggleItem(item)"
-                  />
-                  <span class="checkbox-mark"></span>
-                  <span class="checkbox-label">{{ item.name }}</span>
-                  @if (item.type) {
-                    <span class="item-type-badge">{{ item.type }}</span>
+            } @else if (mode === 'laboratory') {
+              <!-- Laboratory mode: collapsible panels + individual analyses -->
+              @if (filteredPanels().length === 0 && filteredAnalyses().length === 0) {
+                <div class="empty-state">
+                  <span class="material-icons">search_off</span>
+                  <p>Aucun examen trouvé</p>
+                </div>
+              } @else {
+                <!-- Panels section -->
+                @for (panel of filteredPanels(); track panel.id) {
+                  <div class="panel-group">
+                    <div class="panel-header" (click)="togglePanelExpand(panel)">
+                      <input
+                        type="checkbox"
+                        [checked]="isPanelFullySelected(panel)"
+                        [indeterminate]="isPanelPartiallySelected(panel)"
+                        (click)="$event.stopPropagation()"
+                        (change)="togglePanel(panel)"
+                        class="panel-checkbox"
+                      />
+                      <span class="panel-name">{{ panel.name }}</span>
+                      <span class="panel-count">{{ panel.analyses.length }}</span>
+                      <span class="material-icons panel-chevron" [class.expanded]="isPanelExpanded(panel)">expand_more</span>
+                    </div>
+                    @if (isPanelExpanded(panel)) {
+                      <div class="panel-analyses">
+                        @for (analysis of panel.analyses; track analysis.id) {
+                          <label class="checkbox-item checkbox-item--indented">
+                            <input
+                              type="checkbox"
+                              [checked]="isAnalysisSelected(analysis)"
+                              (change)="toggleAnalysis(analysis)"
+                            />
+                            <span class="checkbox-label">{{ analysis.name }}</span>
+                          </label>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+
+                <!-- Divider -->
+                @if (filteredAnalyses().length > 0) {
+                  <div class="section-divider">
+                    <span>Analyses individuelles</span>
+                  </div>
+
+                  <!-- All individual analyses -->
+                  @for (item of filteredAnalyses(); track item.id) {
+                    <label class="checkbox-item">
+                      <input
+                        type="checkbox"
+                        [checked]="isAnalysisSelected(item)"
+                        (change)="toggleAnalysis(item)"
+                      />
+                      <span class="checkbox-label">{{ item.name }}</span>
+                      @if (item.groupe) {
+                        <span class="item-type-badge">{{ item.groupe }}</span>
+                      }
+                    </label>
                   }
-                </label>
+                }
+              }
+            } @else {
+              <!-- Radiology mode: flat checkbox list -->
+              @if (filteredItems().length === 0) {
+                <div class="empty-state">
+                  <span class="material-icons">search_off</span>
+                  <p>Aucun examen trouvé</p>
+                </div>
+              } @else {
+                @for (item of filteredItems(); track item.id) {
+                  <label class="checkbox-item">
+                    <input
+                      type="checkbox"
+                      [checked]="isSelected(item)"
+                      (change)="toggleItem(item)"
+                    />
+                    <span class="checkbox-mark"></span>
+                    <span class="checkbox-label">{{ item.name }}</span>
+                    @if (item.type) {
+                      <span class="item-type-badge">{{ item.type }}</span>
+                    }
+                  </label>
+                }
               }
             }
           </div>
@@ -83,7 +165,7 @@ interface CatalogItem {
           <!-- Footer -->
           <div class="modal-footer">
             <div class="footer-info">
-              <span class="selected-count">{{ selectedItems().length }} sélectionné(s)</span>
+              <span class="selected-count">{{ selectedCount() }} sélectionné(s)</span>
               @if (validationError()) {
                 <span class="validation-error">{{ validationError() }}</span>
               }
@@ -311,6 +393,90 @@ interface CatalogItem {
       text-transform: capitalize;
     }
 
+    /* Panel (Bilan) styles */
+    .panel-group {
+      border: 1px solid var(--color-border, #e2e8f0);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--color-surface-alt, #f8fafc);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .panel-header:hover {
+      background: #f1f5f9;
+    }
+
+    .panel-checkbox {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--color-primary, #00BCD4);
+      cursor: pointer;
+    }
+
+    .panel-name {
+      flex: 1;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--color-text, #0f172a);
+    }
+
+    .panel-count {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: rgba(0, 188, 212, 0.1);
+      color: var(--color-primary, #00BCD4);
+      font-weight: 600;
+    }
+
+    .panel-chevron {
+      font-size: 20px;
+      color: var(--color-text-muted, #64748b);
+      transition: transform 0.2s;
+    }
+
+    .panel-chevron.expanded {
+      transform: rotate(180deg);
+    }
+
+    .panel-analyses {
+      padding: 8px 14px 12px;
+      border-top: 1px solid var(--color-border, #e2e8f0);
+    }
+
+    .checkbox-item--indented {
+      padding-left: 28px;
+    }
+
+    .section-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 16px 0;
+      color: var(--color-text-muted, #64748b);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .section-divider::before,
+    .section-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--color-border, #e2e8f0);
+    }
+
     .modal-footer {
       padding: 16px 24px;
       border-top: 1px solid var(--color-border, #e2e8f0);
@@ -475,14 +641,23 @@ export class ExamRequestModalComponent implements OnChanges {
   @Output() visibleChange = new EventEmitter<boolean>();
   @Output() requestSubmitted = new EventEmitter<void>();
 
+  // Shared signals
   readonly loading = signal(false);
   readonly submitting = signal(false);
   readonly searchTerm = signal('');
   readonly urgency = signal<'normale' | 'urgente'>('normale');
   readonly notes = signal('');
+  readonly validationError = signal('');
+
+  // Radiology signals
   readonly catalogItems = signal<CatalogItem[]>([]);
   readonly selectedItems = signal<CatalogItem[]>([]);
-  readonly validationError = signal('');
+
+  // Laboratory signals
+  readonly panels = signal<PanelItem[]>([]);
+  readonly analyses = signal<AnalysisItem[]>([]);
+  readonly selectedAnalyses = signal<AnalysisItem[]>([]);
+  readonly expandedPanels = signal<Set<number>>(new Set());
 
   readonly modalTitle = computed(() =>
     this.mode === 'radiology'
@@ -490,6 +665,7 @@ export class ExamRequestModalComponent implements OnChanges {
       : "Demande d'examen Biologique"
   );
 
+  // Radiology: filtered flat list
   readonly filteredItems = computed(() => {
     const term = this.searchTerm().toLowerCase().trim();
     if (!term) return this.catalogItems();
@@ -498,12 +674,42 @@ export class ExamRequestModalComponent implements OnChanges {
     );
   });
 
+  // Laboratory: filtered panels (by panel name or analysis name within)
+  readonly filteredPanels = computed(() => {
+    const term = this.searchTerm().toLowerCase().trim();
+    if (!term) return this.panels();
+    return this.panels().filter(panel =>
+      panel.name.toLowerCase().includes(term) ||
+      panel.analyses.some(a => a.name.toLowerCase().includes(term) || (a.code && a.code.toLowerCase().includes(term)))
+    );
+  });
+
+  // Laboratory: filtered individual analyses
+  readonly filteredAnalyses = computed(() => {
+    const term = this.searchTerm().toLowerCase().trim();
+    if (!term) return this.analyses();
+    return this.analyses().filter(item =>
+      item.name.toLowerCase().includes(term) ||
+      (item.code && item.code.toLowerCase().includes(term))
+    );
+  });
+
+  // Unified selected count for footer display
+  readonly selectedCount = computed(() => {
+    if (this.mode === 'laboratory') {
+      return this.selectedAnalyses().length;
+    }
+    return this.selectedItems().length;
+  });
+
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['visible'] && this.visible) {
       this.resetState();
       this.loadCatalog();
     }
   }
+
+  // ─── Radiology methods ───────────────────────────────────────────────
 
   isSelected(item: CatalogItem): boolean {
     return this.selectedItems().some(s => s.id === item.id && s.type === item.type);
@@ -519,6 +725,68 @@ export class ExamRequestModalComponent implements OnChanges {
     }
   }
 
+  // ─── Laboratory panel methods ────────────────────────────────────────
+
+  togglePanelExpand(panel: PanelItem): void {
+    const current = new Set(this.expandedPanels());
+    if (current.has(panel.id)) {
+      current.delete(panel.id);
+    } else {
+      current.add(panel.id);
+    }
+    this.expandedPanels.set(current);
+  }
+
+  isPanelExpanded(panel: PanelItem): boolean {
+    return this.expandedPanels().has(panel.id);
+  }
+
+  togglePanel(panel: PanelItem): void {
+    this.validationError.set('');
+    if (this.isPanelFullySelected(panel)) {
+      // Deselect all analyses in this panel
+      const panelAnalysisIds = new Set(panel.analyses.map(a => a.id));
+      this.selectedAnalyses.set(
+        this.selectedAnalyses().filter(a => !panelAnalysisIds.has(a.id))
+      );
+    } else {
+      // Select all analyses in this panel
+      const current = this.selectedAnalyses();
+      const currentIds = new Set(current.map(a => a.id));
+      const toAdd = panel.analyses.filter(a => !currentIds.has(a.id));
+      this.selectedAnalyses.set([...current, ...toAdd]);
+    }
+  }
+
+  isPanelFullySelected(panel: PanelItem): boolean {
+    if (panel.analyses.length === 0) return false;
+    const selected = this.selectedAnalyses();
+    return panel.analyses.every(a => selected.some(s => s.id === a.id));
+  }
+
+  isPanelPartiallySelected(panel: PanelItem): boolean {
+    if (panel.analyses.length === 0) return false;
+    const selected = this.selectedAnalyses();
+    const selectedCount = panel.analyses.filter(a => selected.some(s => s.id === a.id)).length;
+    return selectedCount > 0 && selectedCount < panel.analyses.length;
+  }
+
+  isAnalysisSelected(analysis: AnalysisItem): boolean {
+    return this.selectedAnalyses().some(s => s.id === analysis.id);
+  }
+
+  toggleAnalysis(analysis: AnalysisItem): void {
+    this.validationError.set('');
+    const current = this.selectedAnalyses();
+    if (this.isAnalysisSelected(analysis)) {
+      this.selectedAnalyses.set(current.filter(s => s.id !== analysis.id));
+    } else {
+      this.selectedAnalyses.set([...current, analysis]);
+    }
+  }
+
+  // ─── Shared methods ──────────────────────────────────────────────────
+
   close(): void {
     this.visible = false;
     this.visibleChange.emit(false);
@@ -530,7 +798,11 @@ export class ExamRequestModalComponent implements OnChanges {
       return;
     }
 
-    if (this.selectedItems().length === 0) {
+    const count = this.mode === 'laboratory'
+      ? this.selectedAnalyses().length
+      : this.selectedItems().length;
+
+    if (count === 0) {
       this.validationError.set('Veuillez sélectionner au moins un examen.');
       return;
     }
@@ -569,8 +841,8 @@ export class ExamRequestModalComponent implements OnChanges {
   private submitLaboratory(): void {
     const payload = {
       consultation_id: this.consultationId,
-      items: this.selectedItems().map(i => ({
-        item_type: i.type || 'analysis',
+      items: this.selectedAnalyses().map(i => ({
+        item_type: 'analysis' as const,
         item_id: i.id,
       })),
       urgency: this.urgency(),
@@ -597,7 +869,7 @@ export class ExamRequestModalComponent implements OnChanges {
       this.radioService.getExamTypes().subscribe({
         next: (items) => {
           this.catalogItems.set(
-            items.map(i => ({ id: i.id, name: i.name || i.label || i.nom }))
+            items.map((i: any) => ({ id: i.id, name: i.name || i.label || i.nom }))
           );
           this.loading.set(false);
         },
@@ -606,17 +878,36 @@ export class ExamRequestModalComponent implements OnChanges {
     } else {
       this.laboService.getCatalog().subscribe({
         next: (items) => {
-          const mapped: CatalogItem[] = [];
+          const panelItems: PanelItem[] = [];
+          const analysisItems: AnalysisItem[] = [];
+
           for (const item of items) {
-            if (item.analyses) {
-              // This is a panel (billon)
-              mapped.push({ id: item.id, name: item.name || item.nom, type: 'panel' });
+            if (item.type === 'panel') {
+              panelItems.push({
+                id: item.id,
+                name: item.name || item.nom,
+                type: 'panel',
+                analyses: (item.analyses || []).map((a: any) => ({
+                  id: a.id,
+                  name: a.name || a.nom,
+                  code: a.code,
+                  type: 'analysis' as const,
+                })),
+                expanded: false,
+              });
             } else {
-              // Individual analysis
-              mapped.push({ id: item.id, name: item.name || item.nom, type: 'analysis' });
+              analysisItems.push({
+                id: item.id,
+                name: item.name || item.nom,
+                code: item.code,
+                type: 'analysis',
+                groupe: item.groupe,
+              });
             }
           }
-          this.catalogItems.set(mapped);
+
+          this.panels.set(panelItems);
+          this.analyses.set(analysisItems);
           this.loading.set(false);
         },
         error: () => this.loading.set(false),
@@ -630,6 +921,10 @@ export class ExamRequestModalComponent implements OnChanges {
     this.notes.set('');
     this.selectedItems.set([]);
     this.catalogItems.set([]);
+    this.panels.set([]);
+    this.analyses.set([]);
+    this.selectedAnalyses.set([]);
+    this.expandedPanels.set(new Set());
     this.validationError.set('');
     this.submitting.set(false);
   }

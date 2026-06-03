@@ -20,7 +20,10 @@ class DoctorController extends Controller
             $q->where('services.id', $serviceId)
         )->whereHas('roles', fn($q) =>
             $q->where('role', 'Doctor')
-        )->with(['services' => fn($q) => $q->where('services.id', $serviceId)])
+        )->whereDoesntHave('roles', fn($q) =>
+            $q->where('role', 'ChefService')
+        )->where('id', '!=', auth()->id())
+         ->with(['services' => fn($q) => $q->where('services.id', $serviceId)])
          ->get()
          ->map(fn($doctor) => [
              'id' => $doctor->id,

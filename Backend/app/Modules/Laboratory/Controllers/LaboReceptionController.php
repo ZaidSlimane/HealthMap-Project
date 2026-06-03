@@ -3,9 +3,11 @@
 namespace App\Modules\Laboratory\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\ClinicalCore\Models\Admission;
 use App\Modules\Laboratory\Models\LaboDemande;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class LaboReceptionController extends Controller
 {
@@ -27,14 +29,23 @@ class LaboReceptionController extends Controller
             ->orderByDesc('created_at')
             ->get()
             ->map(function ($demande) {
+                $admission = $demande->consultation?->admission
+                    ?? ($demande->admission_id ? Admission::with('patient')->find($demande->admission_id) : null);
+
+                $patient = $demande->consultation?->patient
+                    ?? $admission?->patient;
+
                 return [
                     'id' => $demande->id,
-                    'admission_number' => $demande->consultation?->admission?->id,
-                    'patient' => $demande->consultation?->patient ? [
-                        'nom' => $demande->consultation->patient->nom,
-                        'prenom' => $demande->consultation->patient->prenom,
+                    'admission_number' => $admission?->id,
+                    'admission_id' => $demande->admission_id,
+                    'patient' => $patient ? [
+                        'nom' => $patient->nom ?? $patient->name,
+                        'prenom' => $patient->prenom ?? $patient->first_name,
+                        'name' => $patient->name ?? $patient->nom,
+                        'first_name' => $patient->first_name ?? $patient->prenom,
                     ] : null,
-                    'service' => $demande->consultation?->admission?->service ?? null,
+                    'service' => $admission?->service?->name ?? $admission?->service?->label ?? null,
                     'doctor' => $demande->consultation?->doctor ? [
                         'name' => $demande->consultation->doctor->name,
                     ] : null,
@@ -42,6 +53,10 @@ class LaboReceptionController extends Controller
                     'requested_by' => $demande->requestedBy ? [
                         'name' => $demande->requestedBy->name,
                     ] : null,
+                    'nurse' => $demande->requestedBy ? [
+                        'name' => $demande->requestedBy->name,
+                    ] : null,
+                    'collection_date' => $demande->date_recep,
                     'urgency' => $demande->urgency,
                     'status' => $demande->status,
                     'notes' => $demande->notes,
@@ -62,6 +77,7 @@ class LaboReceptionController extends Controller
         $demande = LaboDemande::findOrFail($id);
 
         $demande->date_recep = now();
+        $demande->requested_by = $demande->requested_by ?? Auth::id();
 
         if ($demande->status === 'pending') {
             $demande->status = 'in_progress';
@@ -76,5 +92,13 @@ class LaboReceptionController extends Controller
                 'consultation.doctor',
             ]),
         ]);
+    }
+
+    /**
+     * Legacy Start/Démarrer alias for the receptionist workflow.
+     */
+    public function start(int $id): JsonResponse
+    {
+        return $this->receive($id);
     }
 }

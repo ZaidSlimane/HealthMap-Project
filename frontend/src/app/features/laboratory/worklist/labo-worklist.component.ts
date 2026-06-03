@@ -41,7 +41,7 @@ import { NotificationService } from '../../../core/services/notification.service
           <tbody>
             @for (item of worklist(); track item.id) {
               <tr>
-                <td class="cell-name">{{ item.patient?.nom }} {{ item.patient?.prenom }}</td>
+                <td class="cell-name">{{ patientName(item) }}</td>
                 <td>{{ getAnalysesSummary(item) }}</td>
                 <td>
                   <span class="badge" [class.badge-urgent]="item.urgency === 'urgente'" [class.badge-normal]="item.urgency === 'normale'">
@@ -220,6 +220,14 @@ export class LaboWorklistComponent implements OnInit {
 
   onSaisie(id: number): void {
     this.router.navigate(['/laboratory/requests', id]);
+  }
+
+  patientName(item: any): string {
+    const patient = item.patient ?? item.consultation?.patient ?? item.admission?.patient;
+    if (!patient) return '—';
+    const first = patient.nom ?? patient.name ?? '';
+    const last = patient.prenom ?? patient.first_name ?? '';
+    return [first, last].filter(Boolean).join(' ') || '—';
   }
 
   getAnalysesSummary(item: any): string {
