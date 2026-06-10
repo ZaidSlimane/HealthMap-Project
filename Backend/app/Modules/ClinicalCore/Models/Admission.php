@@ -62,6 +62,17 @@ class Admission extends Model
             }
         });
 
+        static::created(function (self $admission) {
+            // Mark the patient's waiting list entries as completed — an
+            // admitted patient should no longer appear in the queue.
+            static::withoutEstablishmentScope()
+                ->getConnection()
+                ->table('waiting_lists')
+                ->where('patient_id', $admission->patient_id)
+                ->whereNotIn('status', ['completed', 'absent'])
+                ->update(['status' => 'completed', 'updated_at' => now()]);
+        });
+
         static::saved(function (self $admission) {
             $admission->syncBedStatus();
             $admission->forgetOccupancyForecast();
