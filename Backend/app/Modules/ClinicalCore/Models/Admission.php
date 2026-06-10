@@ -5,6 +5,7 @@ namespace App\Modules\ClinicalCore\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Modules\ClinicalCore\Concerns\BelongsToEstablishment;
+use Illuminate\Support\Facades\Cache;
 
 class Admission extends Model
 {
@@ -45,14 +46,33 @@ class Admission extends Model
      */
     protected static function booted(): void
     {
+        static::creating(function (self $admission) {
+            if (in_array($admission->status, ['active', 'pending'], true) && !$admission->date_sortie) {
+                $exists = static::query()
+                    ->where('patient_id', $admission->patient_id)
+                    ->whereIn('status', ['active', 'pending'])
+                    ->whereNull('date_sortie')
+                    ->exists();
+
+                if ($exists) {
+                    throw new \RuntimeException(
+                        'Le patient #' . $admission->patient_id . ' a déjà une admission active ou en attente.'
+                    );
+                }
+            }
+        });
+
         static::saved(function (self $admission) {
             $admission->syncBedStatus();
+            $admission->forgetOccupancyForecast();
         });
 
         static::deleted(function (self $admission) {
             if ($admission->bed_id) {
                 Bed::query()->whereKey($admission->bed_id)->update(['status' => 'free']);
             }
+
+            $admission->forgetOccupancyForecast();
         });
     }
 
@@ -75,6 +95,13 @@ class Admission extends Model
         Bed::query()
             ->whereKey($this->bed_id)
             ->update(['status' => $isClosed ? 'free' : 'occupied']);
+    }
+
+    protected function forgetOccupancyForecast(): void
+    {
+        if ($this->service_id) {
+            Cache::forget('bed_forecast_'.$this->service_id);
+        }
     }
 
     public function patient(): BelongsTo

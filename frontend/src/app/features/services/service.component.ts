@@ -497,7 +497,7 @@ export class ServiceComponent implements OnInit {
         const data = res.data ?? res;
         const now = new Date();
         const newBedIds = new Set<number>();
-        const patients: AdmittedPatient[] = (Array.isArray(data) ? data : []).map((a: any) => {
+        const patients: AdmittedPatient[] = (Array.isArray(data) ? data : (data?.data || [])).map((a: any) => {
           const admDate = new Date(a.date_admission);
           const hoursSince = (now.getTime() - admDate.getTime()) / (1000 * 60 * 60);
           const isNew = hoursSince < 24 && !this.viewedAdmissions.has(a.id);
@@ -520,6 +520,9 @@ export class ServiceComponent implements OnInit {
         });
         this.newAdmissionBedIds.set(newBedIds);
         this.admittedPatients.set(patients);
+      },
+      error: () => {
+        this.admittedPatients.set([]);
       }
     });
   }
