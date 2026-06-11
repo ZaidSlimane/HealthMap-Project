@@ -12,9 +12,11 @@
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- ── 1. Fix users with NULL/0 establishment_id ──
+-- Exclude the bootstrap admin (admin@healthmap.com) — super-admin not scoped to any establishment
 UPDATE users SET establishment_id = 1
 WHERE (establishment_id IS NULL OR establishment_id = 0 OR establishment_id = 1)
   AND id IN (SELECT user_id FROM role_user WHERE role_id = 1)  -- Admin role
+  AND email != 'admin@healthmap.com'                            -- Skip bootstrap admin
 ;
 
 -- ── 2. Fix admissions with NULL/0 establishment_id ──
