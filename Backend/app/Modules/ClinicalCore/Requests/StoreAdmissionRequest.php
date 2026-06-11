@@ -31,7 +31,19 @@ class StoreAdmissionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'patient_id'      => ['required', $this->sameTenant('patients')],
+            'patient_id'      => [
+                'required',
+                $this->sameTenant('patients'),
+                function ($attribute, $value, $fail) {
+                    $exists = Admission::where('patient_id', $value)
+                        ->where('status', 'active')
+                        ->whereNull('date_sortie')
+                        ->exists();
+                    if ($exists) {
+                        $fail('Ce patient a déjà une admission active.');
+                    }
+                },
+            ],
             'service_id'      => ['required', $this->sameTenant('services')],
             'bed_id'          => ['nullable', $this->sameTenant('beds')],
             'companion_id'    => ['nullable', $this->sameTenant('companions')],

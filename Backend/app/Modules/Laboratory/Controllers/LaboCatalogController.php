@@ -21,7 +21,7 @@ class LaboCatalogController extends Controller
     public function index(Request $request): JsonResponse
     {
         // 1. Get all active bundles with their analyses
-        $bilans = DB::table('labo_billon')
+        $bilans = DB::table('labo_bilan')
             ->where('is_active', 1)
             ->orderBy('label')
             ->get()
@@ -31,7 +31,7 @@ class LaboCatalogController extends Controller
                     ->join('labo_test', 'labo_test.id_analyse', '=', 'labo_bilan_analyse.analyse_id')
                     ->where('labo_bilan_analyse.bilan_id', $bilan->id)
                     ->where('labo_test.active', 1)
-                    ->orderBy('labo_billon_analyse.order_aff')
+                    ->orderBy('labo_bilan_analyse.order_aff')
                     ->select(
                         'labo_test.id_analyse as id',
                         'labo_test.libel_analyse as name',

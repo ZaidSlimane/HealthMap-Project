@@ -5,12 +5,9 @@ namespace App\Modules\ClinicalCore\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Modules\ClinicalCore\Concerns\BelongsToEstablishment;
 
 class Patient extends Model
 {
-    use BelongsToEstablishment;
-
     protected $fillable = [
         'patient_matricule', 'nin', 'name', 'first_name', 'first_name_ar', 'name_ar',
         'gender', 'date_of_birth', 'birth_place_id', 'father_first_name',
@@ -39,7 +36,6 @@ class Patient extends Model
             $prefix = "EST{$estId}-{$year}-";
 
             $last = static::query()
-                ->withoutEstablishmentScope()
                 ->where('patient_matricule', 'like', $prefix . '%')
                 ->orderByDesc('patient_matricule')
                 ->value('patient_matricule');
